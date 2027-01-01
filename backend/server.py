@@ -7,6 +7,7 @@ from contextlib import suppress
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import List, Literal
+import importlib.util
 
 from dotenv import load_dotenv
 import json
@@ -23,6 +24,7 @@ from aros.plugins import ACTIONS, build_registry, manifest_from_custom
 from aros.simulation import FAMILIES
 from aros.k8s_adapter import AdapterError
 from aros.mockcluster import CLUSTERS, handle as mock_handle
+from aros.neural_research import episode_to_sample, train_experiment
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
@@ -84,6 +86,14 @@ class EpisodeConfig(BaseModel):
         return v
 
 
+class NeuralExperimentRequest(BaseModel):
+    episodes: int = Field(8, ge=4, le=16)
+    size: int = Field(24, ge=10, le=80)
+    ticks: int = Field(20, ge=12, le=40)
+    epochs: int = Field(5, ge=1, le=30)
+    seed: int = Field(20270101, ge=0, le=10**9)
+
+
 class CustomPlugin(BaseModel):
     name: str = Field(min_length=3, max_length=48, pattern=r"^[a-z0-9][a-z0-9-]+$")
     version: str = Field("0.1.0", max_length=16)
@@ -137,6 +147,60 @@ async def catalog():
     reg = await _registry()
     return {"families": [{"id": k, **v} for k, v in FAMILIES.items()], "actions": list(ACTIONS),
             "plugins": [m.as_dict() for m in reg.manifests()], "defaults": EpisodeConfig().model_dump()}
+
+
+@api.get("/neural/status")
+async def neural_status():
+    torch_available = importlib.util.find_spec("torch") is not None
+    core_available = importlib.util.find_spec("aros_mvp") is not None
+    return {
+        "available": torch_available and core_available,
+        "torch_available": torch_available,
+        "aros_neural_core_available": core_available,
+        "install": "pip install -r backend/requirements-neural.txt",
+        "evidence_class": "synthetic_simulator_only",
+        "control_authority": "deterministic_planner_policy_gate_and_independent_verifier",
+    }
+
+
+@api.post("/neural/experiment")
+async def neural_experiment(body: NeuralExperimentRequest):
+    if importlib.util.find_spec("torch") is None or importlib.util.find_spec("aros_mvp") is None:
+        raise HTTPException(503, "Neural dependencies are not installed; install backend/requirements-neural.txt")
+    reg = await _registry()
+    families = list(FAMILIES)
+    samples = []
+    for i in range(body.episodes):
+        cfg = EpisodeConfig().model_dump(exclude={"save"})
+        cfg.update(
+            size=body.size,
+            seed=body.seed + i,
+            ticks=body.ticks,
+            fault_family=families[i % len(families)],
+            planner="no-action",
+            telemetry="synthetic-prometheus",
+            actuators=[],
+            mode="observe_only",
+        )
+        result = await asyncio.to_thread(_run, cfg, reg)
+        samples.append(episode_to_sample(result))
+    try:
+        trained = await asyncio.to_thread(train_experiment, samples, body.epochs, body.seed)
+    except (RuntimeError, ValueError) as exc:
+        raise HTTPException(422, str(exc))
+    return {
+        "dataset": {
+            "episodes": body.episodes,
+            "nodes_per_episode": body.size,
+            "ticks_per_episode": body.ticks,
+            "fault_families": families,
+            "split_unit": "episode",
+        },
+        "training": trained,
+        "evidence_class": "synthetic_simulator_only",
+        "neural_actuation_enabled": False,
+        "deterministic_control_path_unchanged": True,
+    }
 
 
 @api.get("/plugins")
