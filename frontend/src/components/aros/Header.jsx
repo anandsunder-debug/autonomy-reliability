@@ -1,9 +1,10 @@
 import { NavLink } from "react-router-dom";
-import { Terminal, PlugZap, Gauge, ShieldCheck, Hexagon } from "lucide-react";
+import { Terminal, PlugZap, Gauge, ShieldCheck, Hexagon, Boxes } from "lucide-react";
 
 const LINKS = [
   { to: "/", label: "Playground", icon: Terminal, id: "nav-playground-link" },
   { to: "/plugins", label: "Connectors", icon: PlugZap, id: "nav-plugins-link" },
+  { to: "/cluster", label: "K8s Mock", icon: Boxes, id: "nav-cluster-link" },
   { to: "/scale", label: "Scale Matrix", icon: Gauge, id: "nav-scale-link" },
   { to: "/runs", label: "Ledger & Runs", icon: ShieldCheck, id: "nav-runs-link" },
 ];

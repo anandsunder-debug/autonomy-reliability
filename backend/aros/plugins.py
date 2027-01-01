@@ -81,7 +81,7 @@ class ActuatorConnector:
     def supports(self, action):
         return action in self.supported
 
-    def execute(self, action, idempotency_key, seed):
+    def execute(self, action, idempotency_key, seed, **_):
         rng = random.Random(f"{seed}:{idempotency_key}")
         status = "failed" if rng.random() < self.failure_rate else "executed"
         return {"action_id": idempotency_key, "actuator": self.manifest.name, "status": status}
@@ -119,6 +119,12 @@ BUILTINS = [
              "Scrape that reports one tick late — the agent sees the past.", params={"noise": .01, "drop_rate": 0, "lag": 1}),
     Manifest("lossy-edge-agent", "0.4.0", "telemetry", frozenset({"telemetry", "topology"}),
              "Edge agent over flaky links — high noise, 20% of nodes missing per tick.", params={"noise": .04, "drop_rate": .2, "lag": 0}),
+    Manifest("k8s-prometheus-adapter", "0.13.1", "telemetry", frozenset({"discovery", "topology", "telemetry"}),
+             "Real HTTP adapter against the mock cluster: Kubernetes REST discovery + Prometheus instant-vector queries. Read-only token.",
+             params={"driver": "k8s", "max_deployments": 1000}),
+    Manifest("k8s-api-actuator", "0.1.0", "actuator", frozenset({"actions"}),
+             "Writes to the mock cluster only via the Deployment scale subresource and rollout-restart patches. Operator token.",
+             params={"driver": "k8s", "supported_actions": ["scale_worker", "restart_worker"], "failure_rate": 0}),
     Manifest("sim-k8s-operator", "1.5.0", "actuator", frozenset({"actions"}),
              "Simulated Kubernetes operator: replica scaling, rollout restarts, ingress shedding.",
              params={"supported_actions": ["scale_worker", "restart_worker", "shed_ingress_load"], "failure_rate": 0}),
@@ -239,10 +245,17 @@ def manifest_from_custom(doc):
                     doc.get("description", ""), source="custom", params=params)
 
 
+def _factory(m):
+    if m.params.get("driver") == "k8s":
+        from .k8s_adapter import KubernetesPrometheusTelemetry, KubernetesActuator
+        return KubernetesPrometheusTelemetry(m) if m.category == "telemetry" else KubernetesActuator(m)
+    return FACTORY[m.category](m)
+
+
 def build_registry(custom_docs=()):
     reg = Registry()
     for m in BUILTINS:
-        reg.register(FACTORY[m.category](m))
+        reg.register(_factory(m))
     reg.load_extensions()
     for doc in custom_docs:
         try:

@@ -8,6 +8,9 @@ from .topology import generate_topology
 from .simulation import FleetSimulator, FAMILIES
 from .planners import AgentView, Planner
 from .plugins import ACTIONS
+from .mockcluster import CLUSTERS
+
+MOCK_CAP = 1000
 
 PHASES = ("observe", "assess", "plan", "gate", "dispatch", "verify", "persist")
 
@@ -141,16 +144,29 @@ def run_episode(cfg, registry):
     actuators = [registry.get(a, "actuator") for a in cfg["actuators"]]
     registry.get("independent-ground-truth-verifier", "verifier")
     topo = generate_topology(cfg["size"], cfg["seed"])
-    topo.build_reach()
-    accept_ms = (time.perf_counter() - t0) * 1000
     ticks, seed = cfg["ticks"], cfg["seed"]
     inject = max(3, ticks // 5)
     sim = FleetSimulator(topo, cfg["fault_family"], cfg["severity"], seed, inject)
+    cluster, agent_topo = None, topo
+    needs = [o for o in [telemetry, *actuators] if getattr(o, "needs_cluster", False)]
+    if needs:
+        if topo.n > MOCK_CAP:
+            raise ValueError(f"the mock Kubernetes cluster supports at most {MOCK_CAP} deployments")
+        cluster = CLUSTERS.create(topo, sim)
+        for o in needs:
+            o.bind({"cluster_id": cluster.id})
+    if getattr(telemetry, "needs_cluster", False):
+        agent_topo = telemetry.discover()
+        if agent_topo.ids != topo.ids or agent_topo.edges != topo.edges:
+            raise ValueError("topology discovered from Kubernetes does not match the cluster")
+    agent_topo.build_reach()
+    accept_ms = (time.perf_counter() - t0) * 1000
     verifier = IndependentVerifier(sim)
     view = AgentView(topo.n)
-    planner = Planner(planner_plugin.strategy, topo, seed, inject)
+    planner = Planner(planner_plugin.strategy, agent_topo, seed, inject)
     ledger = Ledger()
-    ledger.append("topology_accepted", 0, {"nodes": topo.n, "edges": len(topo.edges), "digest": topo.digest,
+    ledger.append("topology_accepted", 0, {"nodes": agent_topo.n, "edges": len(agent_topo.edges), "digest": agent_topo.digest,
+                                           "source": "kubernetes_api" if agent_topo is not topo else "generator",
                                            "telemetry": telemetry.manifest.name, "planner": planner_plugin.manifest.name,
                                            "actuators": [a.manifest.name for a in actuators]})
     frames, receipts, cooldown_until = [], [], {}
@@ -158,6 +174,8 @@ def run_episode(cfg, registry):
     for tick in range(1, ticks + 1):
         tm = {}
         sim.step(tick)
+        if cluster:
+            cluster.tick = tick
         a = time.perf_counter()
         obs = telemetry.collect(sim.history, tick, seed)
         view.ingest(obs)
@@ -171,9 +189,9 @@ def run_episode(cfg, registry):
         tick_receipts = []
         for k, s in enumerate(selected):
             key = f"aros:{tick}:{topo.ids[s['target']]}:{s['action']}:{k}"
-            r = s["actuator"].execute(s["action"], key, seed)
+            r = s["actuator"].execute(s["action"], key, seed, target=topo.ids[s["target"]], kind=topo.kinds[s["target"]], tick=tick)
             r.update(target=topo.ids[s["target"]], action=s["action"], tick=tick)
-            if r["status"] == "executed":
+            if r["status"] == "executed" and not getattr(s["actuator"], "needs_cluster", False):
                 sim.apply(s["target"], s["action"], tick, key)
             cooldown_until[s["target"]] = tick + 3
             used += 1
@@ -239,5 +257,8 @@ def run_episode(cfg, registry):
         "family_info": FAMILIES[cfg["fault_family"]],
         "actions_catalog": list(ACTIONS),
         "production_actuation": False,
+        "cluster": None if cluster is None else {
+            "id": cluster.id, "discovery": getattr(telemetry, "discovery", None), "stats": dict(cluster.stats),
+            "clients": {o.manifest.name: {"calls": o.http.calls, "bytes": o.http.bytes, "ms": round(o.http.ms, 2)} for o in needs}},
         "evidence_class": "synthetic_simulation",
     }

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, useCallback, useRef } from "react";
-import { useLocation } from "react-router-dom";
+import { useLocation, Link } from "react-router-dom";
 import { toast } from "sonner";
 import { Loader2, CheckCircle2, XCircle } from "lucide-react";
 import { http, errMsg, short } from "@/lib/aros";
@@ -94,6 +94,12 @@ export default function Playground() {
             <h1 className="font-display font-bold tracking-tight text-3xl sm:text-4xl">Reliability playground</h1>
             <p className="text-sm text-slate-400 mt-1 max-w-xl">Inject a fault into a synthetic fleet, let a pluggable planner act through a policy gate, and let an independent verifier judge the outcome from ground truth.</p>
           </div>
+          {result?.cluster && (
+            <Link to={`/cluster?id=${result.cluster.id}`} data-testid="playground-cluster-link"
+              className="font-mono text-[11px] px-2 py-1 border border-[#38BDF8]/60 text-[#38BDF8] hover:bg-[#38BDF8]/10 transition-colors">
+              MOCK K8S · {result.cluster.stats.requests} API calls · inspect →
+            </Link>
+          )}
           {result?.replay && (
             <div className={`flex items-center gap-2 font-mono text-[11px] px-2 py-1 border ${result.replay.identical ? "border-[#059669] text-[#34D399]" : "border-[#DC2626] text-[#F87171]"}`} data-testid="replay-banner">
               {result.replay.identical ? <CheckCircle2 className="w-3.5 h-3.5" /> : <XCircle className="w-3.5 h-3.5" />}

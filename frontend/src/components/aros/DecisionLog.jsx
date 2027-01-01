@@ -25,7 +25,7 @@ export const DecisionLog = ({ frames, tick, onPick }) => {
                   {f.prediction && <div className="font-mono text-[10px] text-[#38BDF8]">◆ prediction: {f.prediction.node} breaches ~T{f.prediction.predicted_breach_tick}</div>}
                   {f.receipts.map((r) => (
                     <div key={r.action_id} className={`font-mono text-[10px] ${r.status === "executed" ? "text-[#C084FC]" : "text-[#F87171]"}`}>
-                      → {r.action}({r.target}) via {r.actuator}: {r.status}
+                      → {r.action}({r.target}) via {r.actuator}: {r.status}{r.http_status ? ` · HTTP ${r.http_status}` : ""}
                     </div>
                   ))}
                   {d.blocked.map((b, i) => <div key={i} className="font-mono text-[10px] text-[#FBBF24]">✕ {b.action}({b.target}): {b.reason}</div>)}

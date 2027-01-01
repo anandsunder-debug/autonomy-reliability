@@ -6,6 +6,7 @@ import Playground from "@/pages/Playground";
 import Plugins from "@/pages/Plugins";
 import Scale from "@/pages/Scale";
 import Runs from "@/pages/Runs";
+import Cluster from "@/pages/Cluster";
 
 function App() {
   return (
@@ -17,6 +18,7 @@ function App() {
           <Route path="/plugins" element={<Plugins />} />
           <Route path="/scale" element={<Scale />} />
           <Route path="/runs" element={<Runs />} />
+          <Route path="/cluster" element={<Cluster />} />
         </Routes>
       </BrowserRouter>
       <Toaster theme="dark" position="bottom-right" toastOptions={{ style: { background: "#171A26", border: "1px solid #232738", color: "#F1F5F9" } }} />

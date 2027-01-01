@@ -1,4 +1,5 @@
 import asyncio
+import time
 import logging
 import os
 import uuid
@@ -8,7 +9,8 @@ from pathlib import Path
 from typing import List, Literal
 
 from dotenv import load_dotenv
-from fastapi import APIRouter, FastAPI, HTTPException
+import json
+from fastapi import APIRouter, FastAPI, HTTPException, Request, Response
 from motor.motor_asyncio import AsyncIOMotorClient
 from pydantic import BaseModel, Field, field_validator
 from pymongo import ASCENDING, DESCENDING, IndexModel
@@ -19,6 +21,8 @@ from aros.bench import benchmark
 from aros.engine import run_episode
 from aros.plugins import ACTIONS, build_registry, manifest_from_custom
 from aros.simulation import FAMILIES
+from aros.k8s_adapter import AdapterError
+from aros.mockcluster import CLUSTERS, handle as mock_handle
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
@@ -119,6 +123,8 @@ def _run(cfg: dict, reg):
         return run_episode(cfg, reg)
     except KeyError as exc:
         raise HTTPException(400, str(exc).strip("'\""))
+    except (ValueError, AdapterError) as exc:
+        raise HTTPException(400, str(exc))
 
 
 @api.get("/")
@@ -220,6 +226,76 @@ async def replay(run_id: str):
 async def scale(body: BenchRequest):
     reg = await _registry()
     return await asyncio.to_thread(benchmark, body.sizes, reg)
+
+
+def _tokens():
+    return os.environ["MOCK_K8S_READ_TOKEN"], os.environ["MOCK_K8S_WRITE_TOKEN"]
+
+
+def _cluster(cid):
+    c = CLUSTERS.get(cid)
+    if c is None:
+        raise HTTPException(404, "mock cluster not found (clusters live in memory; run a new episode)")
+    return c
+
+
+@api.api_route("/mock/{cid}/{rest:path}", methods=["GET", "PATCH"])
+async def mock_api(cid: str, rest: str, request: Request):
+    c = _cluster(cid)
+    a = time.perf_counter()
+    body = None
+    if request.method == "PATCH":
+        try:
+            body = json.loads(await request.body() or b"{}")
+        except ValueError:
+            body = None
+    auth = request.headers.get("authorization", "")
+    token = auth[7:] if auth.lower().startswith("bearer ") else None
+    status, payload = mock_handle(c, request.method, rest, dict(request.query_params), body, token, *_tokens(),
+                                  key=request.headers.get("x-aros-idempotency-key"))
+    raw = json.dumps(payload, separators=(",", ":")).encode()
+    c.record(request.method, "/" + rest + (f"?{request.url.query}" if request.url.query else ""), status,
+             (time.perf_counter() - a) * 1000, len(raw))
+    return Response(raw, status_code=status, media_type="application/json")
+
+
+@api.get("/mock-clusters")
+async def mock_clusters():
+    return CLUSTERS.list()
+
+
+@api.get("/mock-clusters/{cid}")
+async def mock_cluster(cid: str):
+    return _cluster(cid).summary()
+
+
+
+
+@api.get("/mock-clusters/{cid}/console")
+async def mock_console(cid: str, path: str):
+    c = _cluster(cid)
+    rest, _, qs = path.lstrip("/").partition("?")
+    params = dict(p.split("=", 1) for p in qs.split("&") if "=" in p)
+    from urllib.parse import unquote_plus
+    params = {k: unquote_plus(v) for k, v in params.items()}
+    status, payload = mock_handle(c, "GET", rest, params, None, _tokens()[0], *_tokens())
+    return {"status": status, "body": payload}
+
+
+@api.post("/mock-clusters/{cid}/rbac-check")
+async def rbac_check(cid: str):
+    c = _cluster(cid)
+    read, write = _tokens()
+    i = next(i for i, k in enumerate(c.topo.kinds) if k == "worker")
+    path = f"k8s/apis/apps/v1/namespaces/workers/deployments/{c.topo.ids[i]}/scale"
+    body = {"spec": {"replicas": c.sim.replicas[i]}}
+    checks = []
+    for label, tok in (("no token", None), ("read-only telemetry token", read)):
+        status, payload = mock_handle(c, "PATCH", path, {}, body, tok, read, write)
+        checks.append({"token": label, "request": f"PATCH /{path}", "status": status, "message": payload.get("message")})
+    status, payload = mock_handle(c, "GET", path, {}, None, read, read, write)
+    checks.append({"token": "read-only telemetry token", "request": f"GET /{path}", "status": status, "message": "read allowed"})
+    return {"checks": checks}
 
 
 app.include_router(api)
