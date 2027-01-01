@@ -81,8 +81,8 @@ export const TopologyCanvas = ({ topology, frame, view, highlight, reveal, origi
     <div ref={wrap} className="relative w-full grid-bg" data-testid="topology-canvas-container">
       {COL_LABELS.map((k, i) => (
         <div key={k} className="absolute top-2 -translate-x-1/2 label-xs flex items-center gap-1.5" style={{ left: PAD_X + i * colW }}>
-          <span className="w-1.5 h-1.5 rounded-full" style={{ background: KIND_COLORS[k] }} />{k}
-          <span className="text-slate-500">{topology?.counts?.[k] ?? ""}</span>
+          <span className="w-1.5 h-1.5 rounded-full" style={{ background: KIND_COLORS[k] }} />{size.w < 640 ? k.slice(0, 2) : k}
+          <span className="text-slate-500 hidden sm:inline">{topology?.counts?.[k] ?? ""}</span>
         </div>
       ))}
       <canvas ref={canvas} onMouseMove={onMove} onMouseLeave={() => setHover(null)} data-testid="topology-canvas" />

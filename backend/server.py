@@ -12,6 +12,7 @@ from fastapi import APIRouter, FastAPI, HTTPException
 from motor.motor_asyncio import AsyncIOMotorClient
 from pydantic import BaseModel, Field, field_validator
 from pymongo import ASCENDING, DESCENDING, IndexModel
+from pymongo.errors import DuplicateKeyError
 from starlette.middleware.cors import CORSMiddleware
 
 from aros.bench import benchmark
@@ -102,9 +103,15 @@ class BenchRequest(BaseModel):
         return sorted(set(v))
 
 
-async def _registry():
+async def _registry(snapshot=()):
     docs = await db.plugins.find({}, {"_id": 0}).to_list(200)
-    return build_registry(docs)
+    names = {d["name"] for d in docs}
+    return build_registry(docs + [d for d in snapshot if d["name"] not in names])
+
+
+async def _snapshot(cfg):
+    used = [cfg["telemetry"], cfg["planner"], *cfg["actuators"]]
+    return await db.plugins.find({"name": {"$in": used}}, {"_id": 0}).to_list(50)
 
 
 def _run(cfg: dict, reg):
@@ -146,7 +153,10 @@ async def add_plugin(body: CustomPlugin):
         raise HTTPException(409, f"connector already registered: {body.name}")
     doc["id"] = str(uuid.uuid4())
     doc["created_at"] = datetime.now(timezone.utc).isoformat()
-    await db.plugins.insert_one(doc)
+    try:
+        await db.plugins.insert_one(doc)
+    except DuplicateKeyError:
+        raise HTTPException(409, f"connector already registered: {body.name}")
     doc.pop("_id", None)
     return doc
 
@@ -172,7 +182,7 @@ async def run(body: EpisodeConfig):
                "metrics": {k: ev[k] for k in ("fault_onset_tick", "recovery_confirmed_at_tick", "prediction_lead_ticks",
                                               "executed_actions", "misdirected_actions", "false_interventions",
                                               "degraded_node_ticks", "peak_degraded_nodes")},
-               "performance": result["performance"]}
+               "performance": result["performance"], "plugin_snapshot": await _snapshot(cfg)}
         await db.runs.insert_one(doc)
         result["run_id"] = doc["id"]
     return result
@@ -180,7 +190,7 @@ async def run(body: EpisodeConfig):
 
 @api.get("/runs")
 async def runs():
-    return await db.runs.find({}, {"_id": 0}).sort("created_at", -1).to_list(100)
+    return await db.runs.find({}, {"_id": 0, "plugin_snapshot": 0}).sort("created_at", -1).to_list(100)
 
 
 @api.get("/runs/{run_id}")
@@ -196,7 +206,7 @@ async def replay(run_id: str):
     doc = await db.runs.find_one({"id": run_id}, {"_id": 0})
     if not doc:
         raise HTTPException(404, "run not found")
-    reg = await _registry()
+    reg = await _registry(doc.get("plugin_snapshot", []))
     result = await asyncio.to_thread(_run, doc["config"], reg)
     head = result["ledger"]["head"]
     result["run_id"] = run_id

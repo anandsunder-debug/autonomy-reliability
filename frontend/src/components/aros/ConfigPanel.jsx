@@ -46,7 +46,7 @@ export const ConfigPanel = ({ cfg, set, catalog, onRun, running }) => {
         </Field>
         <Field label="Seed">
           <div className="flex gap-1">
-            <input type="number" value={cfg.seed} onChange={(e) => set("seed", Number(e.target.value) || 0)} data-testid="control-seed-input"
+            <input type="number" value={cfg.seed} min={0} max={1000000000} onChange={(e) => set("seed", Math.min(1e9, Math.max(0, Math.floor(Number(e.target.value) || 0))))} data-testid="control-seed-input"
               className="flex-1 h-8 bg-[#171A26] border border-[#232738] px-2 font-mono text-[12px] outline-none focus:border-[#38BDF8]" />
             <button onClick={() => set("seed", Math.floor(Math.random() * 99999))} data-testid="control-seed-randomize" className="h-8 w-8 flex items-center justify-center border border-[#232738] hover:bg-[#1F2333]"><Shuffle className="w-3.5 h-3.5" /></button>
           </div>

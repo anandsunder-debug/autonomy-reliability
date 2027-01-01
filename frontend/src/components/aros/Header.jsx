@@ -9,18 +9,18 @@ const LINKS = [
 ];
 
 export const Header = () => (
-  <header className="sticky top-0 z-50 backdrop-blur-xl bg-[#090A0F]/90 border-b border-[#232738] px-4 sm:px-6 py-2.5 flex items-center justify-between gap-4" data-testid="app-header">
+  <header className="sticky top-0 z-50 backdrop-blur-xl bg-[#090A0F]/90 border-b border-[#232738] px-3 sm:px-6 py-2.5 flex items-center justify-between gap-2 sm:gap-4" data-testid="app-header">
     <div className="flex items-center gap-3 min-w-0">
       <Hexagon className="w-6 h-6 text-[#38BDF8] shrink-0" strokeWidth={2.2} />
       <div className="min-w-0">
-        <div className="font-display font-bold tracking-tight text-lg leading-none">AROS</div>
-        <div className="label-xs !text-[9px] truncate">Autonomous Reliability OS · simulation-first kernel</div>
+        <div className="font-display font-bold tracking-tight text-lg leading-none hidden sm:block">AROS</div>
+        <div className="label-xs !text-[9px] truncate hidden sm:block">Autonomous Reliability OS · simulation-first kernel</div>
       </div>
     </div>
     <nav className="flex items-center gap-1 overflow-x-auto">
       {LINKS.map(({ to, label, icon: Icon, id }) => (
         <NavLink key={to} to={to} end data-testid={id}
-          className={({ isActive }) => `flex items-center gap-2 px-3 py-1.5 text-sm font-medium border transition-colors duration-150 whitespace-nowrap ${isActive ? "border-[#38BDF8]/50 bg-[#38BDF8]/10 text-[#38BDF8]" : "border-transparent text-slate-400 hover:text-slate-100 hover:bg-[#171A26]"}`}>
+          className={({ isActive }) => `flex items-center gap-2 px-2.5 sm:px-3 py-1.5 text-sm font-medium border transition-colors duration-150 whitespace-nowrap ${isActive ? "border-[#38BDF8]/50 bg-[#38BDF8]/10 text-[#38BDF8]" : "border-transparent text-slate-400 hover:text-slate-100 hover:bg-[#171A26]"}`}>
           <Icon className="w-4 h-4" /><span className="hidden md:inline">{label}</span>
         </NavLink>
       ))}

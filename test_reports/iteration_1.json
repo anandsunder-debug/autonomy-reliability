@@ -1,0 +1,42 @@
+{
+  "summary": "First full pass on the AROS playground (backend + frontend). Backend: all 35 pytest cases in /app/backend/tests/test_aros_api.py pass. They cover the episode run for all 7 fault families and 4 planners, a 2000-node run (0.84s round trip, about 950KB response), determinism (same config gives the same ledger head, a different seed gives a different head), save/get/replay showing identical=true, the observe_only, action_not_allowlisted and no_enabled_actuator_supports_action gates, healthy_control giving CLEAN_NO_ACTION, no-action giving UNRESOLVED, 422 and 400 validation, the plugin load report, the custom plugin lifecycle (422/409, shows in the catalog, usable in a run, delete then 404), and the scale benchmark. Frontend: Playground auto-run, canvas, scrubber (play/pause/step/reset/speed), agent/truth view toggle, reveal origin, decision row jumps to its tick, ledger grows with the tick, and config changes (size 2000, fault family, planner, gate toggle, allowlist, actuators) all work. Connectors page: load report, register/duplicate/validation toasts, the new connector appears in the playground select and runs, delete works. Scale page: auto-runs, 6 rows, charts, rerun with toggled sizes. Runs page: 'replay & check' shows IDENTICAL; 'open' shows the REPLAY IDENTICAL banner. One real bug found: opening a saved run that used a connector that has since been deleted.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/runs/{id}/replay", "issue": "A run saved with a custom connector that was later deleted can no longer be replayed: it returns 400 'telemetry connector not registered: X'. There is no guard or warning. Consider storing the plugin manifest snapshot in the run, or blocking/warning on deletion of a plugin that saved runs reference."},
+      {"endpoint": "POST /api/plugins", "issue": "The duplicate-name check is check-then-insert. If two registrations race, the unique index raises DuplicateKeyError, which becomes a 500, not a 409."},
+      {"endpoint": "DELETE runs", "issue": "There is no endpoint to delete runs, so test and UI runs pile up forever (the list is capped at 100)."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Playground replay-open (Playground.jsx lines 49-58)", "issue": "If POST /runs/{id}/replay fails (for example its custom connector was deleted), cfg is never set. The playground is left empty: no config panel, no Run episode button, only a toast. Reloading repeats the failure because location.state.replayId persists. Fix: in the catch, fall back to the defaults (setCfg(defaults) and run them) and clear the navigation state.", "selector": "[data-testid=run-open-btn-{id}]", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Mobile header (390px)", "issues": ["The nav only shows 3 icon buttons. 'Ledger & Runs' is clipped off-screen and the subtitle is truncated."]},
+      {"screen": "Mobile topology", "issues": ["The column legend labels (NETWORK/API/WORKER/CACHE/DATABASE) overlap each other at 390px."]},
+      {"screen": "Playground decision log", "issues": ["After clicking a decision row, the scroll position is kept, so the highlighted current-tick row can be scrolled out of view at the top."]},
+      {"screen": "Playground seed input", "issues": ["Any number is accepted, but the backend caps the seed at 1e9. A larger seed gives a 422 toast; add max on the input or clamp the value."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_aros_api.py", "/app/test_reports/pytest/pytest_results.xml"],
+  "action_items": [
+    "Playground: handle a replay failure by falling back to the default config and run, and clear location.state.",
+    "Prevent replay breakage when a custom connector referenced by saved runs is deleted: snapshot the manifest in the run, or warn/block on delete.",
+    "Make the mobile header nav show all 4 routes; fix the overlapping topology column labels on mobile.",
+    "Optional: catch DuplicateKeyError in POST /api/plugins and return 409; clamp the seed input to 1e9."
+  ],
+  "critical_code_review_comments": [
+    "The verifier card shows the final episode evaluation at every scrubber tick. This is intended, but it means the outcome is shown before playback reaches it.",
+    "An empty actuators list is accepted (200), so the episode runs with no way to act. This is valid but could warn in the UI.",
+    "The code is well structured and the files are small; _id is excluded everywhere; the env-based config is correct."
+  ],
+  "updated_files": ["/app/backend/tests/test_aros_api.py"],
+  "success_rate": {"backend": "100%", "frontend": "95%"},
+  "seed_data_creation": "Created and then deleted custom plugins test-tel-pytest, test-act-pytest and test-ui-telemetry (none remain). Around 15 saved runs came from pytest (seed 11, size 80) and from pressing Run episode in the UI. They cannot be deleted because there is no delete endpoint. One saved run still references the deleted test-ui-telemetry connector; it reproduces the replay bug.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run pytest on /app/backend/tests/test_aros_api.py with REACT_APP_BACKEND_URL exported. Selects are shadcn: click the trigger, then '{id}-opt-{value}' with force=True. The scrubber slider thumb is '[data-testid=scrubber-tick-slider] [role=slider]'; press End to jump to the last tick, because the decision log only shows rows up to the current tick. To retest the replay bug, open the run that uses test-ui-telemetry from /runs.",
+  "rca of the issue": "In Playground.jsx, the replay branch calls setCfg only after the replay succeeds. The catch only toasts, so cfg stays null and ConfigPanel (which needs cfg) never renders. The backend replays with a live registry lookup, so deleted custom plugins raise KeyError, which becomes a 400."
+}

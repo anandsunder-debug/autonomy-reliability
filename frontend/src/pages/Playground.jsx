@@ -47,14 +47,17 @@ export default function Playground() {
         const { data } = await http.get("/catalog");
         setCatalog(data);
         const replayId = location.state?.replayId;
+        const defaults = { ...data.defaults, save: false };
+        window.history.replaceState({}, "");
         if (replayId) {
           setRunning(true);
-          const r = await http.post(`/runs/${replayId}/replay`);
-          setCfg({ ...data.defaults, ...r.data.config }); show(r.data); setRunning(false);
-        } else {
-          const defaults = { ...data.defaults, save: false };
-          setCfg(defaults); run(defaults);
+          try {
+            const r = await http.post(`/runs/${replayId}/replay`);
+            setCfg({ ...data.defaults, ...r.data.config }); show(r.data); setRunning(false);
+            return;
+          } catch (e) { toast.error(`Replay failed: ${errMsg(e)}`); setRunning(false); }
         }
+        setCfg(defaults); run(defaults);
       } catch (e) { toast.error(errMsg(e)); setRunning(false); }
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
