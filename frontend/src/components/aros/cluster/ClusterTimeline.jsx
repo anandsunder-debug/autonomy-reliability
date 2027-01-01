@@ -12,6 +12,7 @@ export const clusterEvents = (summary, tick) => {
     if (r > pr) ev.push({ type: "Normal", reason: "ScalingReplicaSet", obj: `deployment/${d.name}`, msg: `Scaled up replica set to ${r}` });
     const bad = r - cur.ready[i], pbad = prev ? prev.replicas[i] - prev.ready[i] : 0;
     if (bad > pbad) ev.push({ type: "Warning", reason: "Unhealthy", obj: `deployment/${d.name}`, msg: `Readiness probe failed on ${bad}/${r} pods` });
+    if (bad > 0 && bad < pbad) ev.push({ type: "Normal", reason: "Recovering", obj: `deployment/${d.name}`, msg: `${r - bad}/${r} pods ready` });
     if (bad === 0 && pbad > 0) ev.push({ type: "Normal", reason: "Ready", obj: `deployment/${d.name}`, msg: `All ${r} pods ready` });
   });
   const pRest = new Set(prev?.restarted || []);

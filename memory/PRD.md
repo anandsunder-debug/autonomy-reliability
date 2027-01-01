@@ -31,6 +31,10 @@ User choices: Large service topologies; Many fault types; Multi-step live episod
 - /cluster page: run on mock cluster, deployments table, request log, API console, RBAC check; max 1000 deployments
 - Tested: 50 backend tests pass
 
+## Live cluster timeline (2027-01-01, iteration 3)
+- Per-tick cluster snapshots (replicas, ready pods, restarts) recorded during episodes; /cluster page autoplays a pod grid, K8s-style event feed, tick metrics and tick-scoped deployments table; Responder selector (aros-structural / fixed-threshold / no-action)
+- Tested: 59 backend tests pass; frontend timeline flows pass
+
 ## Backlog
 - P1: Batch benchmark comparing all planners across hundreds of seeded scenarios with confidence intervals
 - P1: Side-by-side policy comparison on the same seed

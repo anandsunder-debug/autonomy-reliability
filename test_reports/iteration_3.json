@@ -1,0 +1,34 @@
+{
+  "summary": "Tested the Live Cluster Timeline feature. Backend: 9/9 new pytest cases in /app/backend/tests/test_cluster_timeline.py pass, plus regressions test_mock_k8s.py (15) and test_aros_api.py (35), so 59/59 overall. Checked: timeline length equals the number of episode frames (30); tick numbers run 1..N; replicas/ready arrays match the deployment count and 0<=ready<=replicas; restarted indices are valid; the last snapshot equals the live deployments; worker_saturation with aros-structural has replicas 2 up to the scale tick and 3 from that tick on; database_slowdown with no-action is fully ready in the first ticks and has unready pods later; memory_leak restart index appears at the restart tick and not before; healthy_control is always fully ready; size 1000 has 30x1000 snapshots; non-k8s episodes have cluster=null; unknown cluster returns 404. Frontend at /cluster: the Responder buttons and Run button work. Autoplay starts at T1 and advances (T2 after ~1.5s at 1x, ~T5 after 1.1s at 2x, ~T18 after 1s at 4x from T12). Play/pause, reset (T1), back, forward, the slider (keyboard Home goes to T1) and the speed buttons work. worker_saturation with aros-structural: at T12 the ScalingReplicaSet event for worker-0021 ('Scaled up replica set to 3') and the 'API PATCH 200' event show, pods 120->121, writes 1, the purple scaled pod group shows, the table header reads 'at T12' with worker-0021 at 3 replicas (3/3), and stepping back to T11 shows 120 pods and no 3-replica rows. database_slowdown with no-action: Unhealthy event at T15 (database-0007 1/2), Not ready 1 / Degraded 1, red squares render; at T30 there are 6 not-ready pods across 5 degraded deploys. memory_leak: RolloutRestart event plus PATCH 200 at T16. Clicking a cluster chip shows T30/30 with no autoplay. Regressions: console preset returns HTTP 200; RBAC check gives 401/403/200 and the Denied stat now updates 0->1 (the iteration-2 bug is fixed); Replay in playground shows the REPLAY IDENTICAL banner. No page errors. On mobile (390px) there is no horizontal overflow.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "GET /api/mock-clusters/{cid}", "issue": "At size 1000 the summary carries 30 snapshots x 3 arrays x 1000 ints plus up to 400 log entries, re-sent on every refresh (console/rbac onChange). Acceptable now; consider delta-encoding or a separate /timeline endpoint if ticks grow."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Scrubber (mobile 390px)", "issue": "The tick slider shrinks to just its thumb; the track is not visible or usable at mobile width because flex space is taken by the buttons, label and speed buttons.", "selector": "[data-testid='scrubber-tick-slider']", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Cluster timeline events", "issues": ["The Unhealthy event fires only when the unready count goes up, and Ready only when it goes back to 0. A partial recovery (e.g. 2 unready -> 1) produces no event. Minor.", "Pod colouring assumes a baseline of 2 replicas (index>=2 is purple). This is fine for the current generator but would be wrong if baseline replicas ever differ."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_cluster_timeline.py", "/app/backend/tests/test_mock_k8s.py", "/app/backend/tests/test_aros_api.py", "/app/test_reports/pytest/pytest_timeline.xml"],
+  "action_items": [
+    "(Low) Give the scrubber slider a minimum width, or wrap the speed buttons onto a second row at mobile width",
+    "(Optional) Emit an event when a deployment's unready count goes down but is not yet 0"
+  ],
+  "critical_code_review_comments": [
+    "ClusterTimeline writes metric filters out log paths containing '[' with no comment; document why (likely the console/rbac pseudo-entries)",
+    "clusterEvents defaults the previous replicas to 2 at tick index 0; derive it from the baseline instead of hardcoding",
+    "timeline-empty state was not exercised: clusters are in memory and were recreated after the restart"
+  ],
+  "updated_files": ["/app/backend/tests/test_cluster_timeline.py"],
+  "success_rate": {"backend": "100%", "frontend": "98%"},
+  "seed_data_creation": "No seed data. UI runs saved ~6 runs (save:true from the Cluster page); backend tests use save:false. Mock clusters are in memory only.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run pytest from /app/backend with REACT_APP_BACKEND_URL exported. Timeline is summary.timeline[k] with tick=k+1. The scrubber label is 1-based (T{tick+1}/{max}); timeline-tick shows snap.tick. worker_saturation/60/aros-structural scales worker-0021 at T12; memory_leak restarts worker-0021 at T16; database_slowdown no-action first Unhealthy at T15 (seed 4242 defaults). The pod-grid legend also contains a bg-[#EF4444] span, so exclude it when counting red squares."
+}
