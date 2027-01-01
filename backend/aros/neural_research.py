@@ -46,11 +46,8 @@ def episode_to_sample(result: dict[str, Any]) -> dict[str, Any]:
     ids = [node["id"] for node in result["topology"]["nodes"]]
     index = {node_id: i for i, node_id in enumerate(ids)}
     adjacency = [[0.0] * n for _ in range(n)]
-    for edge in result["topology"]["edges"]:
-        source = edge.get("source")
-        target = edge.get("target")
-        if source in index and target in index:
-            adjacency[index[source]][index[target]] = 1.0
+    for source_index, target_index in result["topology"]["edges"]:
+        adjacency[int(source_index)][int(target_index)] = 1.0
     return {"telemetry": telemetry, "mask": mask, "adjacency": adjacency}
 
 
