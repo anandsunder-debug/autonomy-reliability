@@ -20,4 +20,4 @@ def test_episode_adapter_preserves_mask_and_explicit_edge_direction():
     assert sample["mask"][0][0] == [True] * 6
     assert sample["mask"][0][1] == [False] * 6
     assert sample["telemetry"][0][0][0] == 0.5
-    assert sample["telemetry"][1][0][5] == 0.1
+    assert abs(sample["telemetry"][1][0][5] - 0.1) < 1e-6
