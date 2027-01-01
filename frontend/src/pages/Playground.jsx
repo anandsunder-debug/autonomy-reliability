@@ -12,6 +12,7 @@ import { DecisionLog } from "@/components/aros/DecisionLog";
 import { VerifierCard } from "@/components/aros/VerifierCard";
 import { LedgerList } from "@/components/aros/LedgerList";
 import { Stat } from "@/components/aros/Stat";
+import { NeuralResearchPanel } from "@/components/NeuralResearchPanel";
 
 export default function Playground() {
   const location = useLocation();
@@ -145,6 +146,7 @@ export default function Playground() {
             <LedgerList ledger={result.ledger} tick={tick} ticks={frames.length} />
           </>
         )}
+        <NeuralResearchPanel />
       </div>
     </main>
   );

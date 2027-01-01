@@ -1,0 +1,3 @@
+-r requirements.txt
+# Optional research environment; pinned to the reviewed Phase 1 encoder implementation.
+aros-autonomous-mvp[neural] @ git+https://github.com/anandsunder-debug/aros-autonomous-reliability.git@98a201ece06161ad64d8dc8467a84a4e661fb05b

@@ -103,6 +103,10 @@ Timings come from a single Python process on a synthetic workload. They are not 
 
 ---
 
+## Optional neural research sidecar
+
+The `backend/requirements-neural.txt` environment enables an isolated neural telemetry experiment. It trains on agent-visible synthetic Playground episodes only; neural outputs do not feed the planner, policy gate, actuators or independent verifier. See [`docs/neural-playground-integration.md`](docs/neural-playground-integration.md) for the API, feature mapping, setup and evidence limitations.
+
 ## Suggested experiments
 
 | Try | Expect |
@@ -128,6 +132,8 @@ Timings come from a single Python process on a synthetic workload. They are not 
 | POST | `/runs/{id}/replay` | Re-run and compare ledger heads |
 | GET / POST / DELETE | `/plugins` · `/plugins/{id}` | Registry, load report, custom connectors |
 | POST | `/scale/benchmark` | `{ "sizes": [25, 100, 500] }` |
+| GET | `/neural/status` | Optional PyTorch / AROS Neural dependency status |
+| POST | `/neural/experiment` | Synthetic-only masked reconstruction and next-step research experiment |
 | GET | `/mock-clusters` · `/mock-clusters/{cid}` | Mock clusters, summary and timeline |
 | GET | `/mock-clusters/{cid}/console?path=…` | Read-only console |
 | POST | `/mock-clusters/{cid}/rbac-check` | Token enforcement demo |

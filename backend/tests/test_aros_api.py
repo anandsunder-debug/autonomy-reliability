@@ -29,6 +29,7 @@ class TestEpisode:
         assert d["ledger"]["length"] == len(d["ledger"]["events"])
         assert "cycle_mean_ms" in d["performance"]
         assert "run_id" not in d
+        assert "neural_telemetry" not in d["frames"][0]
         print("default:", d["evaluation"]["verdict"], d["evaluation"]["outcome"], d["performance"]["total_ms"])
 
     @pytest.mark.parametrize("fam", ["worker_saturation", "database_slowdown", "network_partition",
@@ -190,3 +191,13 @@ class TestScale:
     def test_bench_invalid(self):
         assert S.post(f"{BASE_URL}/api/scale/benchmark", json={"sizes": [5]}).status_code == 422
         assert S.post(f"{BASE_URL}/api/scale/benchmark", json={"sizes": []}).status_code == 422
+
+
+class TestNeuralResearch:
+    def test_neural_status_is_explicit_about_optional_dependencies(self):
+        r = S.get(f"{BASE_URL}/api/neural/status")
+        assert r.status_code == 200, r.text
+        d = r.json()
+        assert d["evidence_class"] == "synthetic_simulator_only"
+        assert d["control_authority"] == "deterministic_planner_policy_gate_and_independent_verifier"
+        assert d["available"] == (d["torch_available"] and d["aros_neural_core_available"])

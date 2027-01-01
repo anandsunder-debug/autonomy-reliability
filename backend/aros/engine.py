@@ -222,6 +222,7 @@ def run_episode(cfg, registry):
         truth_p, truth_lat = sim.p, sim.lat
         frames.append({
             "tick": tick,
+            **({"neural_telemetry": [None if o is None else list(o) for o in obs]} if cfg.get("include_neural_telemetry", False) else {}),
             "truth": [min(160, int(v * 100)) for v in truth_p],
             "observed": [-1 if o is None else min(160, int(o[0] * 100)) for o in obs],
             "healthy_pct": round(100 * (topo.n - degraded) / topo.n, 2),
