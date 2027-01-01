@@ -2,14 +2,17 @@ import { useState } from "react";
 
 const NS = ["all", "edge", "frontend", "workers", "cache", "data"];
 
-export const DeploymentsTable = ({ deployments }) => {
+export const DeploymentsTable = ({ deployments: base, snap }) => {
   const [ns, setNs] = useState("all");
   const [changed, setChanged] = useState(false);
+  const deployments = snap
+    ? base.map((d, i) => ({ ...d, replicas: snap.replicas[i], ready: snap.ready[i], restarted_at: snap.restarted.includes(i) ? d.restarted_at : null }))
+    : base;
   const rows = deployments.filter((d) => (ns === "all" || d.namespace === ns) && (!changed || d.replicas !== 2 || d.restarted_at || d.ready < d.replicas));
   return (
     <div className="panel" data-testid="deployments-table">
       <div className="flex flex-wrap items-center gap-1 px-3 py-2 border-b border-[#232738]">
-        <span className="label-xs mr-2">Deployments</span>
+        <span className="label-xs mr-2">Deployments{snap ? ` · at T${snap.tick}` : ""}</span>
         {NS.map((n) => (
           <button key={n} onClick={() => setNs(n)} data-testid={`ns-filter-${n}`}
             className={`font-mono text-[10px] px-1.5 py-0.5 border ${ns === n ? "border-[#38BDF8] text-[#38BDF8]" : "border-[#232738] text-slate-500 hover:text-slate-200"}`}>{n}</button>

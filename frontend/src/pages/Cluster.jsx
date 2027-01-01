@@ -7,6 +7,8 @@ import { Stat } from "@/components/aros/Stat";
 import { Badge } from "@/components/aros/DecisionLog";
 import { ApiConsole } from "@/components/aros/cluster/ApiConsole";
 import { DeploymentsTable, RequestLog } from "@/components/aros/cluster/Tables";
+import { ClusterTimeline } from "@/components/aros/cluster/ClusterTimeline";
+import { Scrubber } from "@/components/aros/Scrubber";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 const FAMS = ["worker_saturation", "memory_leak", "database_slowdown", "network_partition", "cache_stampede", "multi_fault", "healthy_control"];
@@ -21,18 +23,25 @@ export default function Cluster() {
   const [episode, setEpisode] = useState(null);
   const [fam, setFam] = useState("worker_saturation");
   const [size, setSize] = useState(60);
+  const [planner, setPlanner] = useState("aros-structural");
   const [busy, setBusy] = useState(false);
+  const [tick, setTick] = useState(0);
+  const [playing, setPlaying] = useState(false);
+  const [speed, setSpeed] = useState(1);
+  const autoplay = useRef(false);
+  const shownId = useRef(null);
 
   const loadList = useCallback(async () => {
     const { data } = await http.get("/mock-clusters"); setClusters(data); return data;
   }, []);
-  const run = useCallback(async (f, s) => {
+  const run = useCallback(async (f, s, pl = "aros-structural") => {
     setBusy(true);
     try {
       const { data } = await http.post("/episodes/run", {
-        size: s, fault_family: f, telemetry: "k8s-prometheus-adapter",
+        size: s, fault_family: f, planner: pl, telemetry: "k8s-prometheus-adapter",
         actuators: ["k8s-api-actuator", "sim-service-mesh", "sim-db-governor"], save: true,
       });
+      autoplay.current = true;
       setEpisode(data); setParams({ id: data.cluster.id }); await loadList();
       toast.success(`${data.evaluation.verdict} · ${data.evaluation.outcome.replaceAll("_", " ")}`);
     } catch (e) { toast.error(errMsg(e)); } finally { setBusy(false); }
@@ -50,6 +59,21 @@ export default function Cluster() {
     http.get(`/mock-clusters/${cid}`).then((r) => setSummary(r.data)).catch((e) => { setSummary(null); toast.error(errMsg(e)); });
   }, [cid]);
   useEffect(() => { refresh(); }, [refresh, episode]);
+
+  const total = summary?.timeline?.length || 0;
+  useEffect(() => {
+    if (!summary || summary.id === shownId.current) return;
+    shownId.current = summary.id;
+    if (autoplay.current) { autoplay.current = false; setTick(0); setPlaying(true); }
+    else { setPlaying(false); setTick(Math.max(0, total - 1)); }
+  }, [summary, total]);
+  useEffect(() => {
+    if (!playing) return;
+    if (tick >= total - 1) { setPlaying(false); return; }
+    const t = setTimeout(() => setTick((x) => x + 1), 500 / speed);
+    return () => clearTimeout(t);
+  }, [playing, tick, total, speed]);
+  const snap = summary?.timeline?.[tick];
 
   const ep = episode?.cluster?.id === cid ? episode : null;
   const disc = ep?.cluster.discovery;
@@ -76,7 +100,14 @@ export default function Cluster() {
                 className={`h-9 px-2 font-mono text-[11px] border ${size === s ? "border-[#38BDF8] text-[#38BDF8] bg-[#38BDF8]/10" : "border-[#232738] text-slate-400"}`}>{s}</button>
             ))}</div>
           </div>
-          <button onClick={() => run(fam, size)} disabled={busy} data-testid="cluster-run-btn"
+          <div className="space-y-1">
+            <div className="label-xs">Responder</div>
+            <div className="flex">{["aros-structural", "fixed-threshold", "no-action"].map((p) => (
+              <button key={p} onClick={() => setPlanner(p)} data-testid={`cluster-planner-${p}`}
+                className={`h-9 px-2 font-mono text-[11px] border ${planner === p ? "border-[#38BDF8] text-[#38BDF8] bg-[#38BDF8]/10" : "border-[#232738] text-slate-400"}`}>{p}</button>
+            ))}</div>
+          </div>
+          <button onClick={() => run(fam, size, planner)} disabled={busy} data-testid="cluster-run-btn"
             className="h-9 px-4 flex items-center gap-2 bg-[#38BDF8] text-[#090A0F] font-semibold text-sm hover:bg-[#7DD3FC] transition-colors disabled:opacity-50">
             {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Play className="w-4 h-4" />}Run on mock cluster
           </button>
@@ -119,7 +150,14 @@ export default function Cluster() {
 
       {summary ? (
         <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
-          <div className="xl:col-span-7 space-y-4"><DeploymentsTable deployments={summary.deployments} /><RequestLog log={summary.log} /></div>
+          <div className="xl:col-span-12">
+            {total > 0 ? (
+              <ClusterTimeline summary={summary} tick={tick}>
+                <Scrubber tick={tick} max={total} setTick={setTick} playing={playing} setPlaying={setPlaying} speed={speed} setSpeed={setSpeed} injectTick={Math.max(3, Math.floor(total / 5))} />
+              </ClusterTimeline>
+            ) : <div className="panel p-4 text-[12px] text-slate-500" data-testid="timeline-empty">This cluster has no timeline (it was started before timelines were recorded). Run a new episode.</div>}
+          </div>
+          <div className="xl:col-span-7 space-y-4"><DeploymentsTable deployments={summary.deployments} snap={snap} /><RequestLog log={summary.log} /></div>
           <div className="xl:col-span-5"><ApiConsole cid={cid} onChange={refresh} /></div>
         </div>
       ) : (

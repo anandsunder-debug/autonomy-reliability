@@ -26,6 +26,7 @@ class MockCluster:
         self.tick = 0
         self.created = time.time()
         self.log = []
+        self.timeline = []
         self.applied_keys = {}
         self.restarted = {}
         self.index = {(NAMESPACE[k], i_d): i for i, (k, i_d) in enumerate(zip(topo.kinds, topo.ids))}
@@ -37,7 +38,7 @@ class MockCluster:
         self.stats["bytes"] += size
         self.log.append({"tick": self.tick, "method": method, "path": path, "status": status,
                          "ms": round(ms, 3), "bytes": size})
-        if len(self.log) > 400:
+        if len(self.log) > 600:
             self.log.pop(0)
 
     # ---- Kubernetes objects ----
@@ -45,11 +46,23 @@ class MockCluster:
         s = self.sim
         return s.p[i] <= .9 and s.lat[i] <= 200 and s.err[i] <= .02
 
+    def unready(self, i):
+        if self._ready(i):
+            return 0
+        reps = self.sim.replicas[i]
+        return min(reps, max(1, round(reps * min(1.0, (self.sim.p[i] - .85) / .5))))
+
+    def snapshot(self):
+        reps = list(self.sim.replicas)
+        self.timeline.append({"tick": self.tick, "replicas": reps,
+                              "ready": [r - self.unready(i) for i, r in enumerate(reps)],
+                              "restarted": sorted(self.restarted)})
+
     def deployment(self, i):
         t, sim = self.topo, self.sim
         name, ns, reps = t.ids[i], NAMESPACE[t.kinds[i]], sim.replicas[i]
         deps = ",".join(f"{NAMESPACE[t.kinds[d]]}/{t.ids[d]}" for d in t.deps[i])
-        ready = reps if self._ready(i) else max(0, reps - 1)
+        ready = reps - self.unready(i)
         tmpl_ann = {"kubectl.kubernetes.io/restartedAt": self.restarted[i]} if i in self.restarted else {}
         return {"apiVersion": "apps/v1", "kind": "Deployment",
                 "metadata": {"name": name, "namespace": ns, "uid": _hash(f"uid{name}", 32), "generation": 1 + (i in self.restarted),
@@ -63,9 +76,9 @@ class MockCluster:
     def pods(self, i):
         t, name = self.topo, self.topo.ids[i]
         rs = _hash(f"{name}{self.restarted.get(i, '')}")
-        out = []
+        out, bad = [], self.unready(i)
         for r in range(self.sim.replicas[i]):
-            ready = self._ready(i) or r > 0
+            ready = r >= bad
             out.append({"apiVersion": "v1", "kind": "Pod",
                         "metadata": {"name": f"{name}-{rs}-{_hash(f'{name}{r}', 5)}", "namespace": NAMESPACE[t.kinds[i]],
                                      "labels": {"app": name, "pod-template-hash": rs},
@@ -158,7 +171,7 @@ class MockCluster:
                                  "replicas": self.sim.replicas[i], "ready": self.deployment(i)["status"]["readyReplicas"],
                                  "restarted_at": self.restarted.get(i), "depends_on": [t.ids[d] for d in t.deps[i]]}
                                 for i in range(t.n)],
-                "log": self.log[-200:]}
+                "log": self.log[-400:], "timeline": self.timeline}
 
 
 class ClusterStore:

@@ -199,6 +199,8 @@ def run_episode(cfg, registry):
         receipts.extend(tick_receipts)
         e = time.perf_counter(); tm["dispatch"] = e - d
         degraded = verifier.record(tick)
+        if cluster:
+            cluster.snapshot()
         f = time.perf_counter(); tm["verify"] = f - e
         dropped = sum(1 for o in obs if o is None)
         flat = array("d")
