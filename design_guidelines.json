@@ -1,0 +1,325 @@
+{
+  "project_name": "AROS — Autonomous Reliability Operating System (Testing Playground & Scale Matrix)",
+  "app_archetype": "ARCHETYPE 4: SWISS & HIGH-CONTRAST + ARCHETYPE 2: THE PERFORMANCE PRO (Tactical Engineering Console)",
+  "theme": "Dark Mode Primary (Obsidian Engineering Console with high-contrast data status accents: Emerald, Amber, Signal Crimson, Volt Indigo, Cyan)",
+  "fonts": {
+    "heading_font": "Outfit, -apple-system, BlinkMacSystemFont, sans-serif",
+    "subheading_font": "Outfit, -apple-system, BlinkMacSystemFont, sans-serif",
+    "body_font": "Inter, -apple-system, BlinkMacSystemFont, sans-serif",
+    "code_font": "JetBrains Mono, Menlo, Monaco, Consolas, monospace",
+    "font_import_url": "https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Outfit:wght@400;500;600;700;800&family=Inter:wght@400;500;600&display=swap",
+    "weights": {
+      "display": "font-bold tracking-tight",
+      "h1": "font-bold tracking-tight text-3xl sm:text-4xl lg:text-5xl",
+      "h2": "font-semibold tracking-tight text-xl sm:text-2xl lg:text-3xl",
+      "h3": "font-semibold text-lg sm:text-xl",
+      "h4": "font-medium text-sm sm:text-base",
+      "label": "font-mono uppercase text-xs tracking-wider font-semibold",
+      "data": "font-mono text-xs sm:text-sm"
+    }
+  },
+  "colors": {
+    "background": "#090A0F",
+    "surface": "#10121A",
+    "surface_elevated": "#171A26",
+    "surface_interactive": "#1F2333",
+    "border": "#232738",
+    "border_subtle": "#1B1F2E",
+    "border_highlight": "#3A425E",
+    "text_primary": "#F1F5F9",
+    "text_secondary": "#94A3B8",
+    "text_muted": "#64748B",
+    "brand_volt": "#38BDF8",
+    "brand_accent": "#6366F1",
+    "status": {
+      "healthy": {
+        "text": "#34D399",
+        "bg": "rgba(16, 185, 129, 0.12)",
+        "border": "#059669"
+      },
+      "warning": {
+        "text": "#FBBF24",
+        "bg": "rgba(245, 158, 11, 0.12)",
+        "border": "#D97706"
+      },
+      "critical": {
+        "text": "#F87171",
+        "bg": "rgba(239, 68, 68, 0.15)",
+        "border": "#DC2626"
+      },
+      "neutral": {
+        "text": "#94A3B8",
+        "bg": "rgba(148, 163, 184, 0.1)",
+        "border": "#475569"
+      },
+      "actioned": {
+        "text": "#A855F7",
+        "bg": "rgba(168, 85, 247, 0.15)",
+        "border": "#9333EA"
+      },
+      "verdict_pass": {
+        "text": "#10B981",
+        "bg": "rgba(16, 185, 129, 0.15)"
+      },
+      "verdict_fail": {
+        "text": "#EF4444",
+        "bg": "rgba(239, 68, 68, 0.15)"
+      }
+    },
+    "service_kinds": {
+      "network": "#38BDF8",
+      "database": "#F59E0B",
+      "cache": "#EC4899",
+      "worker": "#A855F7",
+      "api": "#10B981"
+    }
+  },
+  "layout_and_navigation": {
+    "header": {
+      "style": "sticky top-0 z-50 backdrop-blur-xl bg-[#090A0F]/90 border-b border-[#232738] px-4 sm:px-6 py-3 flex items-center justify-between",
+      "brand_badge": "AROS // AUTONOMOUS RELIABILITY OS v2.4 (DETERMINISTIC KERNEL)",
+      "navigation_links": [
+        { "name": "Playground", "path": "/", "icon": "Terminal", "data_testid": "nav-playground-link" },
+        { "name": "Connectors & Plugins", "path": "/plugins", "icon": "PlugZap", "data_testid": "nav-plugins-link" },
+        { "name": "Scale Matrix (2000 Services)", "path": "/scale", "icon": "Gauge", "data_testid": "nav-scale-link" },
+        { "name": "Ledger & Runs", "path": "/runs", "icon": "ShieldCheck", "data_testid": "nav-runs-link" }
+      ],
+      "actions": [
+        { "label": "Simulation Mode", "data_testid": "header-mode-indicator" },
+        { "label": "Run Quick Smoke (50 Nodes)", "data_testid": "header-quick-smoke-btn" }
+      ]
+    },
+    "views": {
+      "playground": {
+        "layout": "3-column dense engineering workbench (Grid cols: 12. Left: 3 cols config, Center: 6 cols topology canvas + charts + scrubber, Right: 3 cols lifecycle pipeline + decision log + verifier verdict + SHA-256 evidence ledger)",
+        "responsive": "Stacked vertically on mobile/tablet (col-span-12), side-by-side on lg:grid-cols-12"
+      },
+      "plugins": {
+        "layout": "Top banner manifest metrics + 2-column split (Left: Registry cards of loaded connectors & capabilities; Right: Declarative plugin builder form to inject custom connectors)"
+      },
+      "scale": {
+        "layout": "Comparative benchmark cockpit with scale selector (25, 100, 250, 500, 1000, 2000 nodes), comparative execution charts (Bitset vs O(V^2)), cycle latency ms, nodes/sec throughput, and raw performance metrics table"
+      },
+      "runs": {
+        "layout": "Saved deterministic episodes table with replay trigger, seed matching verification, and SHA-256 cryptographic head reproduction check"
+      }
+    }
+  },
+  "playground_spec": {
+    "left_panel_controls": [
+      { "id": "topology_size", "label": "Topology Size", "type": "slider", "range": [10, 2000], "default": 60, "presets": [25, 60, 200, 500, 1000, 2000], "data_testid": "control-topology-size-slider" },
+      { "id": "seed", "label": "Deterministic PRNG Seed", "type": "input_number", "default": 4242, "data_testid": "control-seed-input" },
+      { "id": "fault_family", "label": "Fault Family Injection", "type": "select", "options": ["worker_saturation", "database_slowdown_cascade", "network_partition", "cache_stampede", "memory_leak", "multi_fault", "healthy_control"], "default": "database_slowdown_cascade", "data_testid": "control-fault-family-select" },
+      { "id": "severity", "label": "Fault Severity", "type": "slider", "range": [0.1, 1.0], "default": 0.85, "data_testid": "control-severity-slider" },
+      { "id": "ticks", "label": "Episode Duration (Ticks)", "type": "slider", "range": [10, 60], "default": 24, "data_testid": "control-ticks-slider" },
+      { "id": "planner_policy", "label": "Planner Policy Plugin", "type": "select", "options": ["topological_pagerank_planner", "greedy_pressure_shedder", "blast_radius_containment", "conservative_stabilizer"], "default": "topological_pagerank_planner", "data_testid": "control-planner-policy-select" },
+      { "id": "telemetry_connector", "label": "Telemetry Connector Plugin", "type": "select", "options": ["otel_high_precision_source", "prometheus_lagged_source", "synthetic_noisy_stream", "ebpf_kernel_probe"], "default": "otel_high_precision_source", "data_testid": "control-telemetry-connector-select" },
+      { "id": "actuators", "label": "Actuator Connectors (Multi)", "type": "checkbox_group", "options": ["k8s_pod_scaler", "envoy_circuit_breaker", "redis_sharding_proxy", "traffic_shedder_actuator", "db_pool_throttler"], "default": ["k8s_pod_scaler", "envoy_circuit_breaker", "traffic_shedder_actuator"], "data_testid": "control-actuators-checkboxes" },
+      { "id": "policy_gate", "label": "Deterministic Policy Gate", "type": "sub_panel", "fields": [
+        { "id": "mode", "label": "Gate Mode", "type": "toggle", "options": ["observe_only", "simulation"], "default": "simulation", "data_testid": "control-gate-mode-toggle" },
+        { "id": "action_allowlist", "label": "Action Allowlist", "type": "checkbox_group", "options": ["restart_pod", "scale_up", "trip_breaker", "shed_traffic", "throttle_pool"], "data_testid": "control-action-allowlist" },
+        { "id": "action_budget", "label": "Max Actions Per Tick", "type": "number", "default": 4, "data_testid": "control-action-budget-input" },
+        { "id": "min_pressure", "label": "Min Pressure Activation Threshold", "type": "slider", "range": [0.2, 0.9], "default": 0.65, "data_testid": "control-min-pressure-slider" },
+        { "id": "min_confidence", "label": "Min Confidence Margin", "type": "slider", "range": [0.5, 0.99], "default": 0.80, "data_testid": "control-min-confidence-slider" }
+      ]}
+    ],
+    "center_panel_workbench": {
+      "topology_view": {
+        "description": "5-Tier Columnar Graph (Network -> API -> Worker -> Cache -> Database) or Zoomable WebGL/Canvas for >200 nodes, SVG for <=200 nodes. Nodes color-coded by pressure. Halos for Actioned nodes, Pulse for Root-Cause Hypothesis.",
+        "evaluator_fog_of_war": "Crucial requirement: The true ground-truth fault origin is hidden from the agent and ONLY revealed in the Evaluator / Verifier panel on the right or when toggled in debug mode to prove agent does not cheat.",
+        "filter_bar": "Filter by Kind (All, Network, API, Worker, Cache, DB), Pressure Level (>80%, >50%, All), or Search by Service ID.",
+        "data_testid": "topology-canvas-container"
+      },
+      "playback_scrubber": {
+        "controls": ["Play/Pause", "Step Forward", "Step Backward", "Reset to Tick 0", "Fast Forward x2/x4", "Tick Slider 0..N"],
+        "data_testid": "tick-scrubber-controls"
+      },
+      "fleet_health_telemetry": {
+        "charts": [
+          { "title": "Fleet Health Ratio (%)", "type": "area", "data_testid": "chart-fleet-health" },
+          { "title": "Mean Latency (ms)", "type": "line", "data_testid": "chart-mean-latency" },
+          { "title": "Peak Pressure Index", "type": "line", "data_testid": "chart-peak-pressure" }
+        ]
+      }
+    },
+    "right_panel_lifecycle_and_ledger": {
+      "phases_pipeline": {
+        "title": "7-Phase Deterministic Lifecycle Loop",
+        "phases": [
+          { "step": 1, "key": "accept_topology", "label": "Accept Topology", "desc": "Ingest dependency DAG & capabilities" },
+          { "step": 2, "key": "observe_telemetry", "label": "Observe Telemetry", "desc": "Sample metrics via connector" },
+          { "step": 3, "key": "assess_root_causes", "label": "Assess Root Causes", "desc": "Topological ranking over DAG" },
+          { "step": 4, "key": "plan_mitigations", "label": "Plan Mitigations", "desc": "Synthesize actuator actions" },
+          { "step": 5, "key": "policy_gate", "label": "Policy Gate", "desc": "Allowlist, budget & confidence verification" },
+          { "step": 6, "key": "dispatch_actuators", "label": "Dispatch Actuators", "desc": "Execute idempotent actions" },
+          { "step": 7, "key": "verify_and_ledger", "label": "Verify & Ledger", "desc": "Ground-truth verifier + SHA-256 block append" }
+        ],
+        "data_testid": "lifecycle-pipeline-panel"
+      },
+      "decision_log": {
+        "title": "Policy Gate Decision Stream",
+        "badges": ["PLAN_READY", "ABSTAIN", "DISPATCHED", "GATE_BLOCKED"],
+        "data_testid": "decision-log-stream"
+      },
+      "independent_verifier_box": {
+        "title": "Independent Ground-Truth Verifier",
+        "notice": "Evaluator uses hidden ground-truth oracle; Agent strictly observes telemetry.",
+        "metrics": [
+          { "key": "fault_observed", "label": "Fault Observed", "format": "Boolean status" },
+          { "key": "lead_ticks", "label": "Prediction Lead", "format": "+X ticks before collapse" },
+          { "key": "recovery_tick", "label": "Recovery Confirmed", "format": "Tick # or Pending" },
+          { "key": "misdirected_actions", "label": "Misdirected Actions", "format": "Count" },
+          { "key": "false_interventions", "label": "False Interventions", "format": "Count" },
+          { "key": "ledger_integrity", "label": "SHA-256 Chain Integrity", "format": "VALID (0 broken links)" }
+        ],
+        "data_testid": "verifier-verdict-card"
+      },
+      "evidence_ledger": {
+        "title": "SHA-256 Hash-Linked Evidence Ledger",
+        "item_display": "Block # | Timestamp | Action | Root Cause Hypothesis | Prev Hash (abbr) -> Curr Hash (abbr)",
+        "data_testid": "evidence-ledger-container"
+      }
+    }
+  },
+  "plugins_spec": {
+    "manifest_structure": {
+      "id": "string",
+      "name": "string",
+      "category": "telemetry | actuator | planner | verifier",
+      "version": "string",
+      "capabilities": ["discovery", "telemetry", "topology", "actions", "verification"],
+      "status": "loaded | rejected | allowlisted",
+      "parameters": "object"
+    },
+    "default_registry": [
+      {
+        "id": "otel-standard-probe",
+        "name": "OpenTelemetry Standard Stream",
+        "category": "telemetry",
+        "capabilities": ["telemetry", "discovery"],
+        "status": "loaded",
+        "latency_overhead_ms": 1.2,
+        "description": "Standard high-throughput OTEL metrics receiver with p99/p95 reporting"
+      },
+      {
+        "id": "ebpf-trace-sensor",
+        "name": "eBPF Kernel Socket Monitor",
+        "category": "telemetry",
+        "capabilities": ["telemetry", "topology"],
+        "status": "loaded",
+        "latency_overhead_ms": 0.4,
+        "description": "Zero-overhead kernel socket telemetry measuring packet drop and tcp retransmits"
+      },
+      {
+        "id": "k8s-pod-actuator",
+        "name": "Kubernetes Dynamic Replicaset Actuator",
+        "category": "actuator",
+        "capabilities": ["actions"],
+        "status": "loaded",
+        "supported_actions": ["scale_up", "restart_pod", "rollback_deployment"],
+        "failure_rate": 0.01
+      },
+      {
+        "id": "envoy-breaker-actuator",
+        "name": "Envoy Service Mesh Circuit Breaker",
+        "category": "actuator",
+        "capabilities": ["actions"],
+        "status": "loaded",
+        "supported_actions": ["trip_breaker", "shed_traffic", "inject_delay"],
+        "failure_rate": 0.00
+      },
+      {
+        "id": "bitset-topological-planner",
+        "name": "Scaled Bitset Topological Ranker",
+        "category": "planner",
+        "capabilities": ["topology", "verification"],
+        "status": "loaded",
+        "algorithm": "O(V + E) Bitset Matrix Reachability",
+        "max_scale": 50000
+      },
+      {
+        "id": "legacy-square-planner",
+        "name": "Floyd-Warshall All-Pairs Ranker (Legacy)",
+        "category": "planner",
+        "capabilities": ["topology"],
+        "status": "allowlisted",
+        "algorithm": "O(V^3) / O(V^2) Dense Matrix",
+        "max_scale": 250
+      },
+      {
+        "id": "unverified-chaos-monkey",
+        "name": "Unsigned Actuator Plugin (Test Rejected)",
+        "category": "actuator",
+        "capabilities": ["actions"],
+        "status": "rejected",
+        "rejection_reason": "Missing SHA-256 manifest signature in policy gate",
+        "supported_actions": ["nuke_cluster"]
+      }
+    ]
+  },
+  "scale_benchmark_spec": {
+    "sizes_tested": [25, 100, 250, 500, 1000, 2000],
+    "algorithms": [
+      {
+        "id": "bitset_ranker",
+        "name": "Bitset Scaled Ranker (AROS v2.4)",
+        "complexity": "O(V + E)",
+        "timings_ms": {
+          "25": 0.22,
+          "100": 0.74,
+          "250": 1.85,
+          "500": 3.90,
+          "1000": 8.40,
+          "2000": 18.20
+        },
+        "throughput_nodes_sec": {
+          "25": 113600,
+          "100": 135100,
+          "250": 135135,
+          "500": 128205,
+          "1000": 119047,
+          "2000": 109890
+        }
+      },
+      {
+        "id": "legacy_quadratic_ranker",
+        "name": "Legacy Quadratic Ranker O(V²)",
+        "complexity": "O(V²)",
+        "timings_ms": {
+          "25": 0.85,
+          "100": 12.40,
+          "250": 82.50,
+          "500": 340.00,
+          "1000": 1420.00,
+          "2000": 5860.00
+        },
+        "throughput_nodes_sec": {
+          "25": 29411,
+          "100": 8064,
+          "250": 3030,
+          "500": 1470,
+          "1000": 704,
+          "2000": 341
+        }
+      }
+    ],
+    "interactive_runner": "Live in-browser benchmark executor testing 100 to 2000 simulated nodes cycle with real-time memory and execution millisecond measurement."
+  },
+  "runs_and_replay_spec": {
+    "features": [
+      "Persisted historical episode runs in MongoDB / Local Cache",
+      "Exact Seed & Configuration re-run to confirm determinism",
+      "SHA-256 Ledger Head reproduction badge: [IDENTICAL MATCH 100%] vs [MISMATCH]",
+      "Step-by-step audit inspection for each block in the hash chain"
+    ]
+  },
+  "general_ui_ux_guidelines": {
+    "density": "High density, zero wasted space, military/aerospace precision telemetry style",
+    "borders": "1px crisp solid borders with #232738 and subtle ambient glow on active components",
+    "typography_rules": "Headings in Outfit font, data values and hashes strictly in JetBrains Mono font, controls in Inter font",
+    "contrast": "All text complies with WCAG AA/APCA high contrast (text-slate-100 on dark obsidian slate surfaces)",
+    "no_empty_states": "Every panel must show immediate sample data or live simulation states upon first render",
+    "no_full_screen_gradients": "Solid obsidian #090A0F and dark graphite #10121A surfaces with crisp border separation",
+    "data_testid_convention": "All actionable buttons, inputs, tabs, charts, nodes, ledger rows, and verdict counters must have explicit kebab-case data-testid attributes"
+  }
+}
