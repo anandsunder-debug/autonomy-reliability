@@ -181,6 +181,7 @@ async def neural_experiment(body: NeuralExperimentRequest):
             telemetry="synthetic-prometheus",
             actuators=[],
             mode="observe_only",
+            include_neural_telemetry=True,
         )
         result = await asyncio.to_thread(_run, cfg, reg)
         samples.append(episode_to_sample(result))
