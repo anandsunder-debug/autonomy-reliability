@@ -1,0 +1,39 @@
+{
+  "summary": "Tested the in-app mock Kubernetes + Prometheus cluster end to end. Backend: 15/15 new pytest cases pass (/app/backend/tests/test_mock_k8s.py) plus 35/35 regression cases (test_aros_api.py). Covered: K8s REST List shapes, 401 with no token or a bad token, Prometheus vector/raw/bad_data, RBAC 403/200/422/404, rbac-check 401/403/200, console, worker_saturation scale via the HTTP actuator (exactly +1 to 3 replicas at size 60 and 1000), memory_leak rollout restart (restarted_at set), discovery counts, 0 missing receipts and 0 misdirected actions, identical ledger head over 2 runs, replay identical, the size 1001 limit (400 'at most 1000 deployments') and size 1000 works (~1.3s). Extra sweep of 5 fault families x sizes 60/1000 on the k8s adapter: all PASS. Frontend: the /cluster page auto-loads a cluster. The run form (fault select, size buttons) shows the verdict and the api_call -> 200. Stats cards, namespace filters, changed-only filter, writes-only filter, all 6 console presets (HTTP 200), 404/400 for bad paths/queries, RBAC results, cluster chip switch and 'Replay in playground' (REPLAY IDENTICAL banner + playground-cluster-link back to /cluster) all work. Playground with k8s-prometheus-adapter + k8s-api-actuator shows the cluster link and a decision log line 'via k8s-api-actuator: executed · HTTP 200'. The size-2000 error toast works. Smoke check of Connectors/Scale/Runs pages passed. Mobile has no horizontal overflow.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/runs/{id}/replay", "issue": "A k8s run saved before the double-scale fix (head 713451a7…, shows '1 (1 mis)' on the Runs page) now replays with identical:false. This is expected after a code change, but the stale run stays in the Runs list and looks like a determinism failure."},
+      {"endpoint": "POST /api/mock-clusters/{cid}/rbac-check", "issue": "Uses next() with no default to find a worker; if a topology has no worker it raises StopIteration -> 500. Unlikely with the current generator."},
+      {"endpoint": "GET /api/mock-clusters/{cid}/console", "issue": "Console calls and rbac-check calls call mock_handle directly, so they are never recorded in the request log or in the requests/bytes stats. rbac-check does increment 'denied'."},
+      {"endpoint": "mockcluster.scale", "issue": "A manual PATCH /scale through the mock API calls sim.apply, which appends to sim.applied with remedied_fault=None. Harmless after the episode ends, but it changes the simulator's ground-truth records."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Cluster stats / ApiConsole", "issue": "After clicking 'Try writing with the telemetry token', the Denied stat card still shows 0. The backend summary has denied:1, and the page does not refetch the cluster summary after the rbac-check.", "selector": "[data-testid='cluster-stat-denied']", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Cluster page", "issues": ["The Pods card shows the pod count from discovery time (before scaling) while an episode result is shown, not the live count; e.g. after a scale it stays 120 while the table shows 3 replicas. Minor."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_mock_k8s.py", "/app/backend/tests/test_aros_api.py", "/app/test_reports/pytest/pytest_mock_k8s.xml"],
+  "action_items": [
+    "Refetch the /mock-clusters/{cid} summary after rbac-check (and optionally after console calls) so the Denied and Requests stats update",
+    "Optionally record console and rbac-check calls in the cluster request log, or label them as not logged",
+    "Give next() in rbac_check a default and return 404/422 when no worker deployment exists",
+    "Consider marking or explaining runs saved before the engine fix whose replay is now non-identical (head 713451a7…)"
+  ],
+  "critical_code_review_comments": [
+    "mock_api is exposed on the public URL; the tokens are static values from .env. That is acceptable for a mock, but the README/UI should make clear they are not secrets",
+    "The idempotency cache in MockCluster.applied_keys grows without limit for the cluster's lifetime (limited by keeping 8 clusters). Acceptable",
+    "The console param parser splits on '&' without decoding keys; values are unquote_plus'd. This works for the presets"
+  ],
+  "updated_files": ["/app/backend/tests/test_mock_k8s.py"],
+  "success_rate": {"backend": "100%", "frontend": "97%"},
+  "seed_data_creation": "No seed data. Saved runs were created by the determinism test (1) and UI runs (~6, Cluster page + Playground); there is no run delete endpoint, so they remain in db.runs. Mock clusters are in memory only.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run pytest from /app/backend with REACT_APP_BACKEND_URL exported (pytest.ini uses xdist). test_mock_k8s.py reads tokens from /app/backend/.env. Playground testids: control-telemetry-select(-opt-<name>), control-fault-family-select(-opt-<fam>), actuator-checkbox-<name> (data-state), scrubber-speed-4x; decision log plays back tick by tick, so wait for T30 before checking receipts. Default playground fault is database_slowdown (receipt via sim-db-governor, no HTTP); use worker_saturation/memory_leak to see k8s receipts."
+}

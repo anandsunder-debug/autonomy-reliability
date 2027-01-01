@@ -279,6 +279,7 @@ async def mock_console(cid: str, path: str):
     from urllib.parse import unquote_plus
     params = {k: unquote_plus(v) for k, v in params.items()}
     status, payload = mock_handle(c, "GET", rest, params, None, _tokens()[0], *_tokens())
+    c.record("GET", "/" + path.lstrip("/") + " [console]", status, 0, len(json.dumps(payload)))
     return {"status": status, "body": payload}
 
 
@@ -286,12 +287,15 @@ async def mock_console(cid: str, path: str):
 async def rbac_check(cid: str):
     c = _cluster(cid)
     read, write = _tokens()
-    i = next(i for i, k in enumerate(c.topo.kinds) if k == "worker")
+    i = next((i for i, k in enumerate(c.topo.kinds) if k == "worker"), None)
+    if i is None:
+        raise HTTPException(422, "cluster has no worker deployment")
     path = f"k8s/apis/apps/v1/namespaces/workers/deployments/{c.topo.ids[i]}/scale"
     body = {"spec": {"replicas": c.sim.replicas[i]}}
     checks = []
     for label, tok in (("no token", None), ("read-only telemetry token", read)):
         status, payload = mock_handle(c, "PATCH", path, {}, body, tok, read, write)
+        c.record("PATCH", f"/{path} [rbac-check: {label}]", status, 0, len(json.dumps(payload)))
         checks.append({"token": label, "request": f"PATCH /{path}", "status": status, "message": payload.get("message")})
     status, payload = mock_handle(c, "GET", path, {}, None, read, read, write)
     checks.append({"token": "read-only telemetry token", "request": f"GET /{path}", "status": status, "message": "read allowed"})

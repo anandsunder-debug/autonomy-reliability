@@ -24,6 +24,13 @@ User choices: Large service topologies; Many fault types; Multi-step live episod
 - Saved runs with deterministic replay (ledger head reproduced), plugin snapshot for replay after deletion
 - Tested: 35 backend pytest cases pass; frontend flows pass
 
+## Mock Kubernetes cluster (2027-01-01, iteration 2)
+- In-memory mock K8s REST + Prometheus HTTP API (`aros/mockcluster.py`, routes `/api/mock/{cid}/...`) backed by the simulator; bearer tokens (read-only vs operator) from .env
+- `k8s-prometheus-adapter` telemetry plugin: discovery of deployments/pods/services/nodes, edges from `aros.io/depends-on` annotations, Prometheus instant-vector queries over real HTTP
+- `k8s-api-actuator`: scale subresource PATCH + rollout-restart patch with idempotency keys
+- /cluster page: run on mock cluster, deployments table, request log, API console, RBAC check; max 1000 deployments
+- Tested: 50 backend tests pass
+
 ## Backlog
 - P1: Batch benchmark comparing all planners across hundreds of seeded scenarios with confidence intervals
 - P1: Side-by-side policy comparison on the same seed

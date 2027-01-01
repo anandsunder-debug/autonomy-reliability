@@ -45,10 +45,11 @@ export default function Cluster() {
       .catch((e) => toast.error(errMsg(e)));
   }, [cid, loadList, run, setParams]);
 
-  useEffect(() => {
+  const refresh = useCallback(() => {
     if (!cid) return;
     http.get(`/mock-clusters/${cid}`).then((r) => setSummary(r.data)).catch((e) => { setSummary(null); toast.error(errMsg(e)); });
-  }, [cid, episode]);
+  }, [cid]);
+  useEffect(() => { refresh(); }, [refresh, episode]);
 
   const ep = episode?.cluster?.id === cid ? episode : null;
   const disc = ep?.cluster.discovery;
@@ -107,7 +108,7 @@ export default function Cluster() {
 
       <div className="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-8 gap-3">
         <Stat label="Deployments" value={summary?.deployments.length ?? "—"} id="cluster-stat-deployments" />
-        <Stat label="Pods" value={disc?.pods ?? summary?.deployments.reduce((a, d) => a + d.replicas, 0) ?? "—"} id="cluster-stat-pods" />
+        <Stat label="Pods" value={summary?.deployments.reduce((a, d) => a + d.replicas, 0) ?? "—"} sub={disc ? `${disc.pods} at discovery` : "live"} id="cluster-stat-pods" />
         <Stat label="Cluster nodes" value={summary?.nodes ?? "—"} id="cluster-stat-nodes" />
         <Stat label="Dependency edges" value={disc?.dependency_edges ?? summary?.deployments.reduce((a, d) => a + d.depends_on.length, 0) ?? "—"} sub="from annotations" id="cluster-stat-edges" />
         <Stat label="API requests" value={st?.requests ?? "—"} id="cluster-stat-requests" />
@@ -119,7 +120,7 @@ export default function Cluster() {
       {summary ? (
         <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
           <div className="xl:col-span-7 space-y-4"><DeploymentsTable deployments={summary.deployments} /><RequestLog log={summary.log} /></div>
-          <div className="xl:col-span-5"><ApiConsole cid={cid} /></div>
+          <div className="xl:col-span-5"><ApiConsole cid={cid} onChange={refresh} /></div>
         </div>
       ) : (
         <div className="panel p-6 text-slate-400 flex items-center gap-2">{busy ? <><Loader2 className="w-4 h-4 animate-spin" />Starting a mock cluster…</> : "Run an episode to start a mock cluster."}</div>

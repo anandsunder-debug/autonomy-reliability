@@ -12,18 +12,18 @@ const PRESETS = [
   "prom/api/v1/query?query=aros_pressure_ratio{namespace=\"data\"}",
 ];
 
-export const ApiConsole = ({ cid }) => {
+export const ApiConsole = ({ cid, onChange }) => {
   const [path, setPath] = useState(PRESETS[0]);
   const [out, setOut] = useState(null);
   const [busy, setBusy] = useState(false);
   const [rbac, setRbac] = useState(null);
   const send = async (p = path) => {
     setBusy(true);
-    try { const { data } = await http.get(`/mock-clusters/${cid}/console`, { params: { path: p } }); setOut(data); }
+    try { const { data } = await http.get(`/mock-clusters/${cid}/console`, { params: { path: p } }); setOut(data); onChange?.(); }
     catch (e) { toast.error(errMsg(e)); } finally { setBusy(false); }
   };
   const check = async () => {
-    try { const { data } = await http.post(`/mock-clusters/${cid}/rbac-check`); setRbac(data.checks); } catch (e) { toast.error(errMsg(e)); }
+    try { const { data } = await http.post(`/mock-clusters/${cid}/rbac-check`); setRbac(data.checks); onChange?.(); } catch (e) { toast.error(errMsg(e)); }
   };
   const text = out ? JSON.stringify(out.body, null, 2) : "";
   return (
